@@ -90,7 +90,7 @@ function login(tab="emp",msg=""){
    btn("ملء بيانات التجربة",()=>{id.value="1001";who.value="ahmed@company.demo"},"alt full"));
  }else if(tab==="adm"){
   const pw=h("input",{id:"pw",type:"password"});
-  box.append(h("label",{textContent:"كلمة سر المسؤول",htmlFor:"pw"}),pw,
+  box.append(h("label",{textContent:"كلمة سر HR Admin",htmlFor:"pw"}),pw,
    btn("دخول",()=>{pw.value==="admin123"?go({type:"adm"}):err.textContent="كلمة السر غير صحيحة"},"full"),err,
    h("p",{className:"mut",textContent:"للتجربة: admin123"}));
  }else{
@@ -100,7 +100,7 @@ function login(tab="emp",msg=""){
     no?go({type:"fam",no,code:store.grants[no]}):err.textContent="الكود غير صحيح أو تم إلغاؤه"},"full"),err);
  }
  app.replaceChildren(header("SIDPEC MedCare","العلاج الأسري · نموذج تجريبي ببيانات وهمية",true),
-  h("div",{className:"tabs"},btn("حساب العامل",()=>login("emp"),tab==="emp"?"":"alt"),btn("فرد من الأسرة",()=>login("fam"),tab==="fam"?"":"alt"),btn("المسؤول",()=>login("adm"),tab==="adm"?"":"alt")),box);
+  h("div",{className:"tabs"},btn("العامل",()=>login("emp"),tab==="emp"?"":"alt"),btn("أفراد الأسرة",()=>login("fam"),tab==="fam"?"":"alt"),btn("HR Admin",()=>login("adm"),tab==="adm"?"":"alt")),box);
 }
 
 function draw(emp,p){
@@ -159,7 +159,7 @@ const field=(label,el)=>[h("label",{textContent:label},el)];
 const select=(opts,val)=>{const e=h("select",null,...opts.map(o=>h("option",{textContent:o})));if(val)e.value=val;return e};
 function form(title,fields,onSave){
  const err=h("div",{className:"err"});
- app.replaceChildren(header(title,"حساب المسؤول"),h("div",{className:"box"},...fields.flatMap(([l,e])=>field(l,e)),err,
+ app.replaceChildren(header(title,"HR Admin"),h("div",{className:"box"},...fields.flatMap(([l,e])=>field(l,e)),err,
   btn("حفظ",()=>{if(fields.some(([,e])=>!e.value.trim()))return err.textContent="اكمل كل البيانات";onSave(err)},"full"),btn("إلغاء",render,"alt full")));
  scrollTo(0,0);
 }
@@ -267,7 +267,7 @@ function admin(){
  const pick=h("input",{type:"file",accept:".xlsx",id:"xl",hidden:true,onchange:async()=>{
   try{apply(readExcel(await pick.files[0].arrayBuffer()));render()}catch(e){msg.textContent=e.message;pick.value=""}}});
  const tools=h("div",{className:"box"},h("strong",{textContent:"ملف Excel"}),h("div",{className:"acts"},btn("استيراد",()=>pick.click()),btn("تصدير",()=>exportExcel(msg),"alt"),btn("تحديث من الشيت",()=>{store.ver=null;sync()},"alt")),h("div",{id:"sync",className:"mut",textContent:status}),pick,msg);
- app.replaceChildren(header("لوحة المسؤول","متابعة المشتركين لحظيًا"),stats,chart,
+ app.replaceChildren(header("HR Admin Dashboard","متابعة المشتركين لحظيًا"),stats,chart,
   tools,q,h("div",{className:"acts",style:"margin-bottom:12px"},btn("إضافة عامل جديد",()=>empForm())),list,btn("تسجيل خروج",()=>go(null),"alt full"));
 }
 
