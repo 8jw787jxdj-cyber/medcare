@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIDPEC MedCare</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SIDPEC MedCare">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="نموذج تجريبي لتطبيق علاج أسري على الموبايل ببيانات وهمية. حساب للعامل وحساب لفرد الأسرة، كارنيه رقمي، وتصدير PDF.">
+<style>
+:root{--bg:#eef3f4;--card:#fff;--ink:#10262b;--mut:#5d7479;--pri:#0b6e75;--line:#dbe6e8;--ok:#1b7f4b;--bad:#b3362f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+main{max-width:460px;margin:auto;padding:16px 16px 40px}
+header{background:var(--pri);color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
+header h1{font-size:21px}header p{opacity:.85;font-size:13px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--pri);background:var(--pri);color:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;min-height:46px}
+button.alt{background:transparent;color:var(--pri)}button.full{width:100%;margin-top:10px}
+.tabs button{flex:1;font-size:13px;padding:8px 4px}.off{color:var(--bad);font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
+select,input{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mut{color:var(--mut);font-size:13px}.err{color:var(--bad);font-size:14px;margin-top:8px;min-height:20px}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acts button{flex:1;font-size:14px}
+.code{font:700 24px/1 monospace;letter-spacing:4px;direction:ltr;text-align:center;background:var(--bg);border-radius:10px;padding:10px;margin-top:10px}
+canvas{width:100%;height:auto;border-radius:14px;box-shadow:0 4px 16px #0002;display:block}
+h2{font-size:16px;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const P=(name,rel,born,no)=>({name,rel,born,no});
+const DB=[
+{id:"1001",name:"أحمد محمود السيد",email:"ahmed@company.demo",dept:"الإنتاج",family:[P("منى حسن علي","الزوجة","1988","1001-01"),P("يوسف أحمد محمود","ابن","2014","1001-02"),P("ملك أحمد محمود","ابنة","2018","1001-03")]},
+{id:"1002",name:"سارة إبراهيم فؤاد",email:"sara@company.demo",dept:"الموارد البشرية",family:[P("كريم عادل منصور","الزوج","1987","1002-01"),P("ليلى كريم عادل","ابنة","2019","1002-02")]},
+{id:"1003",name:"محمد عبد الله حسين",email:"mohamed@company.demo",dept:"الصيانة",family:[P("هدى سمير أحمد","الزوجة","1990","1003-01"),P("عمر محمد عبد الله","ابن","2016","1003-02")]}];
+let store={grants:{},session:null};
+try{const s=JSON.parse(localStorage.getItem("fc1"));if(s&&s.grants)store=s}catch(e){}
+if(Array.isArray(store.db))DB.splice(0,DB.length,...store.db);
+const save=()=>{try{store.db=DB;localStorage.setItem("fc1",JSON.stringify(store))}catch(e){}};
+const app=document.getElementById("app");
+let downloads=null;const ready=(async()=>{try{downloads=window.claude?await window.claude.use("downloads"):null}catch(e){}})();
+function h(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...kids.filter(k=>k!=null));return e}
+const btn=(t,fn,cls)=>h("button",{textContent:t,onclick:fn,className:cls||""});
+const header=(t,s)=>h("header",null,h("h1",{textContent:t}),h("p",{textContent:s}));
+const norm=s=>s.trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
+const digits=s=>s.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+function go(session){store.session=session;save();render();scrollTo(0,0)}
+
+function login(tab="emp",msg=""){
+ const err=h("div",{className:"err",textContent:msg});
+ const box=h("div",{className:"box"});
+ if(tab==="emp"){
+  const id=h("input",{id:"id",inputMode:"numeric"}),who=h("input",{id:"who",autocapitalize:"off"});
+  const submit=()=>{const e=DB.find(e=>e.id===digits(id.value)&&(norm(e.name)===norm(who.value)||e.email===norm(who.value)));
+   e?go({type:"emp",id:e.id}):err.textContent="البيانات غير مطابقة"};
+  box.append(h("label",{textContent:"رقم القيد",htmlFor:"id"}),id,h("label",{textContent:"الاسم أو إيميل الشركة",htmlFor:"who"}),who,
+   btn("دخول",submit,"full"),err,
+   h("p",{className:"mut",textContent:"للتجربة: قيد 1001 — ahmed@company.demo"}),
+   btn("ملء بيانات التجربة",()=>{id.value="1001";who.value="ahmed@company.demo"},"alt full"));
+ }else if(tab==="adm"){
+  const pw=h("input",{id:"pw",type:"password"});
+  box.append(h("label",{textContent:"كلمة سر المسؤول",htmlFor:"pw"}),pw,
+   btn("دخول",()=>{pw.value==="admin123"?go({type:"adm"}):err.textContent="كلمة السر غير صحيحة"},"full"),err,
+   h("p",{className:"mut",textContent:"للتجربة: admin123"}));
+ }else{
+  const code=h("input",{id:"code",inputMode:"numeric",maxLength:6});
+  box.append(h("label",{textContent:"كود الدخول المرسل من العامل",htmlFor:"code"}),code,
+   btn("دخول",()=>{const no=Object.keys(store.grants).find(n=>store.grants[n]===digits(code.value));
+    no?go({type:"fam",no,code:store.grants[no]}):err.textContent="الكود غير صحيح أو تم إلغاؤه"},"full"),err);
+ }
+ app.replaceChildren(header("SIDPEC MedCare","العلاج الأسري · نموذج تجريبي ببيانات وهمية"),
+  h("div",{className:"tabs"},btn("حساب العامل",()=>login("emp"),tab==="emp"?"":"alt"),btn("فرد من الأسرة",()=>login("fam"),tab==="fam"?"":"alt"),btn("المسؤول",()=>login("adm"),tab==="adm"?"":"alt")),box);
+}
+
+function draw(emp,p){
+ const c=h("canvas",{width:1012,height:638}),x=c.getContext("2d");x.direction="rtl";x.textAlign="right";
+ const f=(t,px,py,size,col,w)=>{x.fillStyle=col;x.font=`${w||400} ${size}px system-ui,Tahoma,sans-serif`;x.fillText(t,px,py)};
+ x.fillStyle="#fff";x.fillRect(0,0,1012,638);x.fillStyle="#0b6e75";x.fillRect(0,0,1012,150);
+ f("كارنيه العلاج الأسري",962,72,46,"#fff",700);f("SIDPEC MedCare (نموذج تجريبي)",962,122,28,"#cfe9ea");
+ x.fillStyle="#e3eff0";x.fillRect(50,190,210,250);x.textAlign="center";f(p.name[0],155,350,110,"#0b6e75",700);x.textAlign="right";
+ f(p.name,962,230,44,"#10262b",700);
+ [["صلة القرابة",p.rel],["رقم العضوية",p.no],["سنة الميلاد",p.born],["اسم العامل",emp.name],["رقم قيد العامل",emp.id]].forEach((r,i)=>{f(r[0],962,305+i*56,28,"#5d7479");f(r[1],720,305+i*56,30,"#10262b",600)});
+ x.save();x.translate(290,540);x.rotate(-.2);x.textAlign="center";f("ديمو — غير صالح للاستخدام",0,0,46,"rgba(179,54,47,.28)",700);x.restore();
+ return c;
+}
+function pdf(canvas){
+ const jpg=atob(canvas.toDataURL("image/jpeg",.92).split(",")[1]);
+ const content="q 486 0 0 306 54 482 cm /I Do Q";
+ const objs=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>",
+  "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>",
+  `<</Type/XObject/Subtype/Image/Width ${canvas.width}/Height ${canvas.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n${jpg}\nendstream`,
+  `<</Length ${content.length}>>\nstream\n${content}\nendstream`];
+ let out="%PDF-1.4\n";const off=objs.map((o,i)=>{const at=out.length;out+=`${i+1} 0 obj\n${o}\nendobj\n`;return at});
+ const xref=out.length;out+=`xref\n0 6\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+ return new Blob([Uint8Array.from(out,ch=>ch.charCodeAt(0))],{type:"application/pdf"});
+}
+function cardView(emp,p,back){
+ const c=draw(emp,p),msg=h("div",{className:"err"});
+ const exp=async()=>{msg.textContent="";const filename=`card-${p.no}.pdf`,data=pdf(c);
+  try{const file=new File([data],filename,{type:"application/pdf"});
+   if(!window.claude&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}
+   await ready;
+   if(downloads)await downloads.save({filename,data});
+   else if(!window.claude){const a=h("a",{href:URL.createObjectURL(data),download:filename});document.body.append(a);a.click();a.remove()}
+   else msg.textContent="تحميل الملفات غير متاح في طريقة العرض دي"
+  }catch(e){msg.textContent="لم يتم حفظ الملف، حاول مرة أخرى"}};
+ return [h("div",{className:"box"},c,btn("تحميل الكارنيه PDF",exp,"full"),msg,back?btn("رجوع",back,"alt full"):null)];
+}
+
+function employee(emp){
+ const out=btn("تسجيل خروج",()=>go(null),"alt full");
+ const self={name:emp.name,rel:"العامل",born:"1985",no:emp.id+"-00"};
+ const open=p=>{app.replaceChildren(header(p.name,p.rel),...cardView(emp,p,render));scrollTo(0,0)};
+ const list=[self,...emp.family].map(p=>{
+  if(p.off)return h("div",{className:"box"},h("strong",{textContent:p.name}),h("div",{className:"off",textContent:"الاشتراك موقوف — "+p.off}));
+  const code=store.grants[p.no],isSelf=p===self;
+  const acts=h("div",{className:"acts"},btn("عرض الكارنيه",()=>open(p)));
+  if(!isSelf){
+   if(code){
+    const copy=btn("نسخ الكود",async()=>{try{await navigator.clipboard.writeText(code);copy.textContent="تم النسخ"}catch(e){copy.textContent="انسخه يدويًا"}},"alt");
+    acts.append(copy,btn("إلغاء الصلاحية",()=>{delete store.grants[p.no];save();render()},"alt"));
+   }else acts.append(btn("إعطاء صلاحية",()=>{let n;do n=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);while(Object.values(store.grants).includes(n));store.grants[p.no]=n;save();render()},"alt"));
+  }
+  return h("div",{className:"box"},h("div",{className:"row"},h("div",null,h("strong",{textContent:p.name}),h("div",{className:"mut",textContent:p.rel+" · \u2066"+p.no+"\u2069"})),
+   isSelf?null:h("span",{className:"mut",textContent:code?"● له صلاحية":"بدون صلاحية"})),
+   code?h("div",{className:"code",textContent:code}):null,acts);
+ });
+ app.replaceChildren(header("أهلًا "+emp.name.split(" ")[0],`قيد ${emp.id} · ${emp.dept} · ${emp.email}`),h("h2",{textContent:"أنا وأسرتي"}),...list,out);
+}
+
+const field=(label,el)=>[h("label",{textContent:label},el)];
+const select=(opts,val)=>{const e=h("select",null,...opts.map(o=>h("option",{textContent:o})));if(val)e.value=val;return e};
+function form(title,fields,onSave){
+ const err=h("div",{className:"err"});
+ app.replaceChildren(header(title,"حساب المسؤول"),h("div",{className:"box"},...fields.flatMap(([l,e])=>field(l,e)),err,
+  btn("حفظ",()=>{if(fields.some(([,e])=>!e.value.trim()))return err.textContent="اكمل كل البيانات";onSave(err)},"full"),btn("إلغاء",render,"alt full")));
+ scrollTo(0,0);
+}
+function memberForm(e,p){
+ const name=h("input",{value:p?.name||""}),rel=select(["الزوجة","الزوج","ابن","ابنة"],p?.rel),born=h("input",{value:p?.born||"",inputMode:"numeric"});
+ form(p?"تعديل بيانات":"إضافة فرد لأسرة "+e.name,[["الاسم",name],["صلة القرابة",rel],["سنة الميلاد",born]],()=>{
+  const data={name:name.value.trim(),rel:rel.value,born:digits(born.value)};
+  if(p)Object.assign(p,data);else e.family.push({...data,no:e.id+"-"+String(1+Math.max(0,...e.family.map(m=>+m.no.split("-")[1]))).padStart(2,"0")});
+  save();render()});
+}
+function empForm(e){
+ const id=h("input",{value:e?.id||"",inputMode:"numeric",disabled:!!e}),name=h("input",{value:e?.name||""}),email=h("input",{value:e?.email||"",type:"email"}),dept=h("input",{value:e?.dept||""});
+ form(e?"تعديل بيانات العامل":"إضافة عامل جديد",[["رقم القيد",id],["الاسم",name],["إيميل الشركة",email],["الإدارة",dept]],err=>{
+  const data={name:name.value.trim(),email:email.value.trim().toLowerCase(),dept:dept.value.trim()};
+  if(e)Object.assign(e,data);else{const n=digits(id.value);if(DB.some(x=>x.id===n))return err.textContent="رقم القيد موجود بالفعل";DB.push({id:n,...data,family:[]})}
+  save();render()});
+}
+function stopForm(p){
+ const why=select(["زواج","تجاوز السن","وفاة","انفصال","سبب آخر"]);
+ form("إيقاف اشتراك "+p.name,[["سبب الإيقاف",why]],()=>{p.off=why.value;delete store.grants[p.no];save();render()});
+}
+let query="";
+function admin(){
+ const all=DB.flatMap(e=>e.family),list=h("div");
+ const q=h("input",{value:query,placeholder:"ابحث بالاسم أو رقم القيد"});
+ const show=()=>{query=q.value;const t=norm(digits(query));
+  list.replaceChildren(...DB.filter(e=>!t||e.id.includes(t)||[e,...e.family].some(m=>norm(m.name).includes(t))).map(e=>
+   h("div",{className:"box"},h("strong",{textContent:e.name}),h("div",{className:"mut",textContent:"قيد "+e.id+" · "+e.dept}),
+    h("div",{className:"acts"},btn("تعديل العامل",()=>empForm(e),"alt"),btn("إضافة فرد",()=>memberForm(e))),
+    ...e.family.map(p=>h("div",{style:"border-top:1px solid var(--line);margin-top:12px;padding-top:10px"},h("div",{textContent:p.name}),
+     h("div",{className:p.off?"off":"mut",textContent:p.rel+" · "+p.born+(p.off?" · موقوف: "+p.off:" · مشترك")}),
+     h("div",{className:"acts"},btn("تعديل",()=>memberForm(e,p),"alt"),
+      p.off?btn("إعادة تفعيل",()=>{delete p.off;save();render()},"alt"):btn("إيقاف الاشتراك",()=>stopForm(p),"alt")))))));
+ };
+ q.oninput=show;show();
+ app.replaceChildren(header("لوحة المسؤول",`${DB.length} عاملين · ${all.filter(p=>!p.off).length} فرد مشترك · ${all.filter(p=>p.off).length} موقوف`),
+  q,h("div",{className:"acts",style:"margin-bottom:12px"},btn("إضافة عامل جديد",()=>empForm())),list,btn("تسجيل خروج",()=>go(null),"alt full"));
+}
+
+function render(){
+ const s=store.session;
+ if(s?.type==="adm")return admin();
+ if(s?.type==="emp"){const e=DB.find(e=>e.id===s.id);if(e)return employee(e)}
+ if(s?.type==="fam"){
+  if(store.grants[s.no]!==s.code){store.session=null;save();return login("fam","تم إلغاء صلاحية الدخول")}
+  for(const e of DB){const p=e.family.find(p=>p.no===s.no);
+   if(p)return app.replaceChildren(header("كارنيه "+p.name.split(" ")[0],"تقدر تشوف الكارنيه الخاص بك فقط"),...cardView(e,p),btn("تسجيل خروج",()=>go(null),"alt full"))}
+ }
+ login();
+}
+render();
+</script>
+</body>
+</html>
