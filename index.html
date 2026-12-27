@@ -55,6 +55,7 @@ input,select{transition:border-color .2s,box-shadow .2s}input:focus,select:focus
 .chev{flex:none;width:36px;height:36px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:22px;line-height:1;transition:transform .35s}.emp.open .chev{transform:rotate(180deg)}
 .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}.emp.open .body{grid-template-rows:1fr}.inside{overflow:hidden;min-height:0;padding:0 12px}.emp.open .inside{padding-bottom:12px}
 .member{background:var(--bg);border:1px solid var(--line);border-inline-start:4px solid var(--red);border-radius:12px;padding:10px;margin-top:10px}
+.timer{background:#fdecec;color:var(--red);border-radius:10px;padding:8px;margin:8px 0;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -67,6 +68,12 @@ let store={grants:{},session:null};
 try{const s=JSON.parse(localStorage.getItem("fc1"));if(s&&s.grants)store=s}catch(e){}
 if(Array.isArray(store.db))DB.splice(0,DB.length,...store.db);
 const save=()=>{try{store.db=DB;localStorage.setItem("fc1",JSON.stringify(store))}catch(e){}};
+const DAY=24*60*60*1000;
+Object.entries(store.grants).forEach(([n,g])=>{if(typeof g==="string")store.grants[n]={code:g,exp:Date.now()+DAY}});
+const expired=new Set();
+function purge(){let gone=false;Object.entries(store.grants).forEach(([n,g])=>{if(!(g.exp>Date.now())){delete store.grants[n];expired.add(n);gone=true}});if(gone)save();return gone}
+const left=exp=>{const t=Math.max(0,Math.ceil((exp-Date.now())/1000));return [t/3600,t/60%60,t%60].map(v=>String(Math.floor(v)).padStart(2,"0")).join(":")};
+const countdown=exp=>{const e=h("div",{className:"timer",textContent:"الوقت المتبقي لانتهاء الصلاحية: \u2066"+left(exp)+"\u2069"});e.dataset.exp=exp;return e};
 const app=document.getElementById("app");
 let downloads=null;const ready=(async()=>{try{downloads=window.claude?await window.claude.use("downloads"):null}catch(e){}})();
 function h(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...kids.filter(k=>k!=null));return e}
@@ -75,7 +82,7 @@ const ECG='<svg class="ecg" viewBox="0 0 300 36" preserveAspectRatio="none" aria
 const header=(t,s,logo)=>{const el=h("header",null,logo?h("img",{src:"icon.png",alt:"",className:"logo"}):null,h("h1",{textContent:t}),h("p",{textContent:s}));el.insertAdjacentHTML("beforeend",ECG);return el};
 const norm=s=>s.trim().toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ");
 const digits=s=>s.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
-function go(session){store.session=session;save();render();scrollTo(0,0)}
+function go(session){if(session)session.at=Date.now();store.session=session;save();render();scrollTo(0,0)}
 
 function login(tab="emp",msg=""){
  const err=h("div",{className:"err",textContent:msg});
@@ -96,8 +103,8 @@ function login(tab="emp",msg=""){
  }else{
   const code=h("input",{id:"code",inputMode:"numeric",maxLength:6});
   box.append(h("label",{textContent:"كود الدخول المرسل من العامل",htmlFor:"code"}),code,
-   btn("دخول",()=>{const no=Object.keys(store.grants).find(n=>store.grants[n]===digits(code.value));
-    no?go({type:"fam",no,code:store.grants[no]}):err.textContent="الكود غير صحيح أو تم إلغاؤه"},"full"),err);
+   btn("دخول",()=>{const no=Object.keys(store.grants).find(n=>{purge();return store.grants[n]?.code===digits(code.value)});
+    no?go({type:"fam",no,code:store.grants[no].code}):err.textContent="الكود غير صحيح أو تم إلغاؤه"},"full"),err);
  }
  app.replaceChildren(header("SIDPEC MedCare","العلاج الأسري · نموذج تجريبي ببيانات وهمية",true),
   h("div",{className:"tabs"},btn("العامل",()=>login("emp"),tab==="emp"?"":"alt"),btn("أفراد الأسرة",()=>login("fam"),tab==="fam"?"":"alt"),btn("HR Admin",()=>login("adm"),tab==="adm"?"":"alt")),box);
@@ -156,10 +163,19 @@ function pdf(front,rear){
  const xref=out.length;out+=`xref\n0 7\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size 7/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([Uint8Array.from(out,ch=>ch.charCodeAt(0))],{type:"application/pdf"});
 }
+function openStamp(c,lines,size){
+ const x=c.getContext("2d");x.save();x.direction="rtl";x.textAlign="left";x.fillStyle="#fff";x.font=`700 ${size}px system-ui,Tahoma,sans-serif`;
+ lines.forEach(([t,py])=>x.fillText(t,24,py,370));x.restore();
+}
+function openedText(){
+ const d=new Date(store.session?.at||Date.now()),two=n=>String(n).padStart(2,"0");
+ return ["تاريخ فتح الحساب: \u2066"+two(d.getDate())+"/"+two(d.getMonth()+1)+"/"+d.getFullYear()+"\u2069","الساعة: \u2066"+(d.getHours()%12||12)+":"+two(d.getMinutes())+"\u2069 "+(d.getHours()<12?"صباحًا":"مساءً")];
+}
 function cardView(emp,p,back){
  const c=draw(emp,p),msg=h("div",{className:"err"});
  const exp=async()=>{await c.ready;await rear.ready;saveFile(`card-${p.no}.pdf`,pdf(c,rear),"application/pdf",msg)};
  const rear=drawBack(p);
+ const [day,time]=openedText();c.ready.then(()=>openStamp(c,[[day,48],[time,88]],28));rear.ready.then(()=>openStamp(rear,[[day,24],[time,48]],20));
  const turn=()=>flip.classList.toggle("on");
  const flip=h("div",{className:"flip",role:"button",tabIndex:0,onclick:turn,onkeydown:e=>{if(e.key==="Enter")turn()}},h("div",{className:"inner"},c,rear));
  return [h("div",{className:"box"},flip,h("p",{className:"mut",textContent:"دوس على الكارنيه عشان تقلبه"}),btn("تحميل الكارنيه PDF",exp,"full"),msg,back?btn("رجوع",back,"alt full"):null)];
@@ -171,17 +187,17 @@ function employee(emp){
  const open=p=>{app.replaceChildren(header(p.name,p.rel),...cardView(emp,p,render));scrollTo(0,0)};
  const list=[self,...emp.family].map(p=>{
   if(p.off)return h("div",{className:"box"},h("strong",{textContent:p.name}),h("div",{className:"off",textContent:"غير مشترك — "+p.off}));
-  const code=store.grants[p.no],isSelf=p===self;
+  purge();const grant=store.grants[p.no],code=grant?.code,isSelf=p===self;
   const acts=h("div",{className:"acts"},btn("عرض الكارنيه",()=>open(p)));
   if(!isSelf){
    if(code){
     const copy=btn("نسخ الكود",async()=>{try{await navigator.clipboard.writeText(code);copy.textContent="تم النسخ"}catch(e){copy.textContent="انسخه يدويًا"}},"alt");
     acts.append(copy,btn("إلغاء الصلاحية",()=>{delete store.grants[p.no];save();render()},"alt"));
-   }else acts.append(btn("إعطاء صلاحية",()=>{let n;do n=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);while(Object.values(store.grants).includes(n));store.grants[p.no]=n;save();render()},"alt"));
+   }else acts.append(btn("إعطاء صلاحية",()=>{let n;do n=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);while(Object.values(store.grants).some(g=>g.code===n));store.grants[p.no]={code:n,exp:Date.now()+DAY};expired.delete(p.no);save();render()},"alt"));
   }
   return h("div",{className:"box"},h("div",{className:"row"},h("div",null,h("strong",{textContent:p.name}),h("div",{className:"mut",textContent:p.rel+" · \u2066"+p.no+"\u2069"})),
    isSelf?null:h("span",{className:"mut"},code?h("span",{className:"dot"}):null,code?"له صلاحية":"بدون صلاحية")),
-   code?h("div",{className:"code",textContent:code}):null,acts);
+   code?h("div",{className:"code",textContent:code}):null,code?countdown(grant.exp):null,acts);
  });
  app.replaceChildren(header("أهلًا "+emp.name.split(" ")[0],`قيد ${emp.id} · ${emp.dept} · ${emp.email}`),h("h2",{textContent:"أنا وأسرتي"}),...list,out);
 }
@@ -341,12 +357,18 @@ function render(){
  if(s?.type==="adm")return admin();
  if(s?.type==="emp"){const e=DB.find(e=>e.id===s.id);if(e)return employee(e)}
  if(s?.type==="fam"){
-  if(store.grants[s.no]!==s.code){store.session=null;save();return login("fam","تم إلغاء صلاحية الدخول")}
+  purge();if(store.grants[s.no]?.code!==s.code){store.session=null;save();return login("fam",expired.has(s.no)?"انتهت صلاحية الدخول، اطلب كود جديد من العامل":"تم إلغاء صلاحية الدخول")}
   for(const e of DB){const p=e.family.find(p=>p.no===s.no);
-   if(p)return app.replaceChildren(header("كارنيه "+p.name.split(" ")[0],"تقدر تشوف الكارنيه الخاص بك فقط"),...cardView(e,p),btn("تسجيل خروج",()=>go(null),"alt full"))}
+   if(p)return app.replaceChildren(header("كارنيه "+p.name.split(" ")[0],"تقدر تشوف الكارنيه الخاص بك فقط"),countdown(store.grants[s.no].exp),...cardView(e,p),btn("تسجيل خروج",()=>go(null),"alt full"))}
  }
  login();
 }
+setInterval(()=>{
+ document.querySelectorAll(".timer").forEach(e=>e.textContent="الوقت المتبقي لانتهاء الصلاحية: \u2066"+left(+e.dataset.exp)+"\u2069");
+ const s=store.session;
+ if(purge()&&s&&s.type!=="adm")render();
+},1000);
+if(store.session){store.session.at=Date.now();save()}
 render();
 sync();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
